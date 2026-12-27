@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сервер и VPN</title>
+<style>
+:root{color-scheme:light;--bg:#f4f4f1;--card:#fcfcfb;--line:#e4e3de;--t1:#0b0b0b;--t2:#52514e;--t3:#76756f;
+--s1:#2a78d6;--s2:#eb6834;--good:#0b8a4f;--warn:#b26d00;--bad:#d03434;--track:#ebeae5}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111110;--card:#1a1a19;--line:#2c2c2a;--t1:#f0efec;--t2:#c3c2b7;--t3:#96958b;
+--s1:#3987e5;--s2:#d95926;--good:#3fbf80;--warn:#e0a437;--bad:#ef6a6a;--track:#2c2c2a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t1);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1160px;margin:0 auto;padding:24px 16px 56px;display:grid;gap:28px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap}
+h1{font-size:22px;margin:0;letter-spacing:-.01em}
+h2{font-size:13px;margin:0 0 10px;color:var(--t2);font-weight:600}
+.muted{color:var(--t3);font-size:13px}
+.num{font-variant-numeric:tabular-nums}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.two{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.alert{border-left:3px solid var(--bad);background:var(--card);padding:10px 14px;border-radius:6px}
+.alert+.alert{margin-top:6px}
+.alert.warn{border-color:var(--warn)}
+.vpn-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.vpn-name{font-weight:600}
+.st{font-size:13px;font-weight:600;white-space:nowrap}
+.st.good{color:var(--good)}.st.bad{color:var(--bad)}.st.warn{color:var(--warn)}
+.big{font-size:26px;font-weight:600;letter-spacing:-.01em}
+.bar{height:6px;background:var(--track);border-radius:3px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--s1);border-radius:3px}
+.bar.bad i{background:var(--bad)}.bar.warn i{background:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:12px;color:var(--t3);font-weight:500;text-align:left;padding:4px 8px 6px 0;border-bottom:1px solid var(--line)}
+td{padding:7px 8px 7px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+tr:last-child td{border-bottom:0}
+.r{text-align:right}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--t3)}
+.dot.on{background:var(--good)}
+.hbar{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:8px;padding:3px 0;font-size:14px}
+.hbar div:first-child{position:relative;padding:1px 6px;overflow-wrap:anywhere}
+.hbar i{position:absolute;inset:0 auto 0 0;background:var(--s1);opacity:.16;border-radius:0 4px 4px 0}
+.hbar span{position:relative}
+.scroll{max-height:380px;overflow:auto}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--t2);margin-bottom:6px}
+.legend b{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+svg{display:block;width:100%;height:auto;overflow:visible}
+a{color:inherit}
+a.card{display:block;text-decoration:none;transition:border-color .15s}
+a.card:hover{border-color:var(--t3)}
+a.card:focus-visible,a.row:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.rowwrap{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line)}
+.rowwrap .btn{flex:none}
+a.row{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 88px 18px;gap:10px;padding:10px 0;align-items:center;text-decoration:none}
+a.row:hover{color:var(--s1)}
+.back{font-size:14px;color:var(--t2);text-decoration:none}
+.back:hover{color:var(--t1)}
+.stats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.live-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.live-head h2{margin:0}
+.pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--good);margin-right:7px;animation:pulse 2s infinite}
+.paused .pulse{background:var(--t3);animation:none}
+@keyframes pulse{50%{opacity:.35}}
+@keyframes fresh{from{background:color-mix(in srgb,var(--s1) 22%,transparent)}}
+tr.new td{animation:fresh 2s ease-out}
+@media (prefers-reduced-motion:reduce){.pulse,tr.new td{animation:none}}
+.btn{background:none;border:1px solid var(--line);color:var(--t2);border-radius:6px;padding:3px 10px;font:inherit;font-size:13px;cursor:pointer}
+.btn:hover{color:var(--t1);border-color:var(--t3)}
+.tag{font-size:12px;color:var(--warn);margin-left:4px}
+.namer{display:flex;gap:8px;flex-wrap:wrap}
+.namer input{flex:1 1 200px;min-width:0;background:none;border:1px solid var(--line);border-radius:6px;padding:6px 10px;color:var(--t1);font:inherit}
+.tip{position:fixed;pointer-events:none;background:var(--t1);color:var(--bg);font-size:12px;padding:4px 8px;border-radius:5px;display:none;z-index:9;white-space:nowrap}
+@media (max-width:560px){a.row{grid-template-columns:minmax(0,1fr) 78px 16px}.row .hide{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Сервер и VPN</h1>
+  <span class="muted num" id="updated">загрузка</span>
+</header>
+<div id="detail" hidden></div>
+<div id="overview" style="display:grid;gap:28px">
+<div id="alerts"></div>
+<section><h2>VPN</h2><div class="grid" id="vpns"></div></section>
+<section><h2>Сервер</h2><div class="grid" id="sys"></div></section>
+<section class="two">
+  <div class="card"><h2>Скорость канала за сутки, Мбит/с</h2>
+    <div class="legend"><span><b style="background:var(--s1)"></b>Приём</span><span><b style="background:var(--s2)"></b>Отдача</span></div>
+    <div id="net"></div></div>
+  <div class="card"><h2>Трафик по дням, ГБ</h2>
+    <div class="legend"><span><b style="background:var(--s1)"></b>Приём</span><span><b style="background:var(--s2)"></b>Отдача</span></div>
+    <div id="days"></div></div>
+</section>
+<section class="two">
+  <div class="card"><h2>Выходы в интернет, за час</h2><table id="egress"></table></div>
+  <div class="card"><h2>Служебное</h2><table id="misc"></table></div>
+</section>
+<section class="card"><h2>Клиенты за 30 дней</h2><div id="clients"></div>
+  <p class="muted" style="margin:10px 0 0">Клиент здесь это IP: у всех общий ключ, поэтому один человек с разных сетей виден как несколько строк.</p></section>
+<section class="two">
+  <div class="card"><h2>Популярные сайты за неделю</h2><div id="top"></div></div>
+  <div id="live-all"></div>
+</section>
+<section class="card"><h2>AmneziaWG, устройства</h2><table id="awg"></table></section>
+</div>
+</main>
+<div class="tip" id="tip"></div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const gb=b=>b>=1e12?(b/1e12).toFixed(2)+' ТБ':b>=1e9?(b/1e9).toFixed(1)+' ГБ':(b/1e6).toFixed(0)+' МБ';
+const ago=(ts,now)=>{if(!ts)return'нет данных';const s=now-ts;if(s<90)return'только что';if(s<3600)return Math.round(s/60)+' мин назад';if(s<86400)return Math.round(s/3600)+' ч назад';return Math.round(s/86400)+' д назад'};
+const hhmm=ts=>new Date(ts*1000).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'});
+const vname=(d,id)=>d.vpns.find(v=>v.id===id)?.name||id;
+const NOTE='Видны новые соединения, а не каждая страница: уже открытое соединение повторно не показывается. Hysteria пишет только оборвавшиеся соединения, поэтому её сайты неполные и появляются с задержкой.';
+const clientUrl=ip=>'#/client/'+encodeURIComponent(ip),vpnUrl=id=>'#/vpn/'+encodeURIComponent(id);
+const nameBtn=c=>`<button type="button" class="btn" data-ip="${esc(c.ip)}" data-name="${esc(c.name)}">${c.name?'Изменить':'Подписать'}</button>`;
+const hostOf=r=>r.name?`${esc(r.name)} <span class="muted num">${esc(r.ip)}</span>`:`${esc(r.ip)} <span class="tag">не подписан</span>`;
+
+function meter(label,value,sub,pct,warnAt,badAt){
+  const cls=pct>=badAt?'bad':pct>=warnAt?'warn':'';
+  return `<div class="card"><h2>${label}</h2><div class="big num">${value}</div><div class="muted num">${sub}</div><div class="bar ${cls}"><i style="width:${Math.min(pct,100)}%"></i></div></div>`;
+}
+function bindTip(root){
+  root.querySelectorAll('[data-tip]').forEach(n=>{
+    n.onmousemove=e=>{const t=$('tip');t.textContent=n.dataset.tip;t.style.display='block';t.style.left=Math.min(e.clientX+12,innerWidth-t.offsetWidth-8)+'px';t.style.top=e.clientY-30+'px'};
+    n.onmouseleave=()=>$('tip').style.display='none';
+  });
+}
+function lineChart(rows){
+  if(rows.length<2)return'<p class="muted">Копятся данные, график появится через пару минут.</p>';
+  const W=520,H=170,L=34,B=20,x0=rows[0][0],x1=rows.at(-1)[0];
+  const max=Math.max(1,...rows.flatMap(r=>[r[1],r[2]]))*1.1;
+  const X=t=>L+(t-x0)/(x1-x0||1)*(W-L),Y=v=>H-B-v/max*(H-B-6);
+  const path=i=>rows.map((r,k)=>(k?'L':'M')+X(r[0]).toFixed(1)+' '+Y(r[i]).toFixed(1)).join('');
+  const grid=[0,.5,1].map(f=>{const v=max/1.1*f;return `<line x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--t3)">${v>=10?Math.round(v):v.toFixed(1)}</text>`}).join('');
+  const step=Math.ceil(rows.length/120);
+  const hits=rows.filter((_,i)=>i%step==0).map(r=>`<rect x="${X(r[0])-3}" y="0" width="7" height="${H-B}" fill="transparent" data-tip="${hhmm(r[0])}: приём ${r[1]}, отдача ${r[2]} Мбит/с"/>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Скорость канала за сутки">${grid}
+  <path d="${path(1)}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>
+  <path d="${path(2)}" fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round"/>
+  <text x="${L}" y="${H-4}" font-size="11" fill="var(--t3)">${hhmm(x0)}</text><text x="${W}" y="${H-4}" text-anchor="end" font-size="11" fill="var(--t3)">${hhmm(x1)}</text>${hits}</svg>`;
+}
+function dayChart(days){
+  if(!days.length)return'<p class="muted">Нет данных vnstat.</p>';
+  const W=520,H=170,B=20,L=34,n=days.length,g=(W-L)/n,bw=Math.max(2,(g-2)/2-1);
+  const max=Math.max(...days.flatMap(d=>[d.rx,d.tx]))/1e9||1;
+  const Y=v=>(H-B)-v/max*(H-B-6);
+  const bars=days.map((d,i)=>{const x=L+i*g,r=d.rx/1e9,t=d.tx/1e9;return `<g data-tip="${d.d}: приём ${r.toFixed(1)}, отдача ${t.toFixed(1)} ГБ"><rect x="${x}" y="0" width="${g}" height="${H-B}" fill="transparent"/><rect x="${x}" y="${Y(r)}" width="${bw}" height="${Y(0)-Y(r)}" rx="2" fill="var(--s1)"/><rect x="${x+bw+1}" y="${Y(t)}" width="${bw}" height="${Y(0)-Y(t)}" rx="2" fill="var(--s2)"/></g>`}).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Трафик по дням"><line x1="${L}" x2="${W}" y1="${Y(max)}" y2="${Y(max)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(max)+4}" text-anchor="end" font-size="11" fill="var(--t3)">${Math.round(max)}</text><line x1="${L}" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>${bars}<text x="${L}" y="${H-4}" font-size="11" fill="var(--t3)">${days[0].d.slice(5)}</text><text x="${W}" y="${H-4}" text-anchor="end" font-size="11" fill="var(--t3)">${days.at(-1).d.slice(5)}</text></svg>`;
+}
+function hbars(items,fmt){
+  const max=items[0]?.n||1;
+  return items.map(t=>`<div class="hbar"><div><i style="width:${t.n/max*100}%"></i><span>${esc(t.host)}</span></div><span class="r num">${fmt?fmt(t):t.n}</span></div>`).join('')||'<p class="muted">Пока пусто.</p>';
+}
+function render(d){
+  const s=d.system,now=d.now,diskPct=100-s.disk_free/s.disk_total*100,swapPct=s.swap_total?s.swap_used/s.swap_total*100:0;
+  $('updated').textContent='обновлено '+hhmm(now);
+  const alerts=[];
+  d.vpns.filter(v=>!v.ok).forEach(v=>alerts.push(['',`${v.name} не работает: ${v.active}${v.port_ok===false?', порт закрыт':''}`]));
+  if(diskPct>=95)alerts.push(['',`Диск заполнен на ${diskPct.toFixed(0)}%, осталось ${gb(s.disk_free)}`]);
+  if(swapPct>=90)alerts.push(['warn',`Подкачка заполнена на ${swapPct.toFixed(0)}%`]);
+  Object.entries(d.certs).filter(([,n])=>n<14).forEach(([c,n])=>alerts.push(['warn',`Сертификат ${c} истекает через ${n} дн.`]));
+  $('alerts').innerHTML=alerts.map(a=>`<div class="alert ${a[0]}">${esc(a[1])}</div>`).join('');
+
+  $('vpns').innerHTML=d.vpns.map(v=>{
+    const c=v.ok?(v.online===0?'warn':'good'):'bad',txt=!v.ok?'не работает':v.online===null?'работает':v.online?`онлайн: ${v.online}`:'работает, без клиентов';
+    return `<a class="card" href="${vpnUrl(v.id)}"><div class="vpn-top"><span class="vpn-name">${esc(v.name)}</span><span class="st ${c}">${txt}</span></div>
+    <div class="muted">${esc(v.proto)}, ${esc(v.port)}</div>
+    <div class="muted num">${v.id==='telemt'||v.id.startsWith('awg')?'':`клиентов за 30 дней: ${v.clients}, активность: ${ago(v.last,now)}`}</div></a>`}).join('');
+
+  $('sys').innerHTML=
+    meter('Процессор',s.cpu+'%','нагрузка '+s.load.toFixed(2),s.cpu,70,90)+
+    meter('Память',gb(s.mem_used*1024),'из '+gb(s.mem_total*1024),s.mem_used/s.mem_total*100,80,92)+
+    meter('Подкачка',gb(s.swap_used*1024),'из '+gb(s.swap_total*1024),swapPct,70,90)+
+    meter('Диск',gb(s.disk_free)+' свободно','из '+gb(s.disk_total),diskPct,85,95);
+
+  $('net').innerHTML=lineChart(d.net);
+  $('days').innerHTML=dayChart(d.days);
+
+  const sp=n=>{const a=d.speed[n];return a?a.at(-1)[1]+' Мбит/с':'нет замера'};
+  $('egress').innerHTML='<tr><th>Выход</th><th class="r">Отклик</th><th class="r">Сбои</th><th class="r">Скорость</th></tr>'+Object.entries(d.egress).map(([n,e])=>{
+    const dead=e.total&&e.fails===e.total;
+    return `<tr><td>${esc(n)}${(n==='WARP MASQUE'&&d.warp_active==='warpm')||(n==='WARP WireGuard'&&d.warp_active==='warp')?' <span class="muted">основной</span>':''}</td><td class="r num">${dead?'<span class="st bad">нет связи</span>':e.avg!=null?e.avg+' мс':'нет данных'}</td><td class="r num">${e.fails}/${e.total}</td><td class="r num">${n==='WARP WireGuard'?'':sp(n)}</td></tr>`}).join('');
+
+  const certMin=Math.min(...Object.values(d.certs));
+  $('misc').innerHTML=[
+    ['Аптайм',Math.floor(s.uptime/86400)+' дн.'],
+    ['Забанено fail2ban',d.bans],
+    ['Ближайший сертификат',certMin+' дн.'],
+    ...d.services.map(x=>[x.id,`<span class="st ${x.active==='active'?'good':'bad'}">${x.active==='active'?'работает':esc(x.active)}</span>`]),
+  ].map(r=>`<tr><td>${esc(r[0])}</td><td class="r num">${r[1]}</td></tr>`).join('');
+
+  $('clients').innerHTML=d.clients.map(c=>`<div class="rowwrap"><a class="row" href="${clientUrl(c.ip)}">
+      <span><i class="dot ${c.online?'on':''}"></i>${hostOf(c)}</span>
+      <span class="hide muted">${c.vpns.map(v=>esc(vname(d,v))).join(', ')}</span>
+      <span class="muted num">${ago(c.last,now)}</span><span class="muted">›</span></a>${nameBtn(c)}</div>`).join('')||'<p class="muted">Пока никого.</p>';
+
+  $('top').innerHTML=hbars(d.top);
+  $('awg').innerHTML='<tr><th>Адрес</th><th>Откуда</th><th>Рукопожатие</th><th class="r">Приём</th><th class="r">Отдача</th></tr>'+d.awg.map(p=>`<tr><td class="num"><i class="dot ${p.handshake>now-180?'on':''}"></i>${esc(p.ip==='(none)'?p.key:p.ip)}</td><td class="num">${esc(p.endpoint==='(none)'?'':p.endpoint)}</td><td>${p.handshake?ago(p.handshake,now):'никогда'}</td><td class="r num">${gb(p.rx)}</td><td class="r num">${gb(p.tx)}</td></tr>`).join('');
+  bindTip(document);
+}
+const tile=(l,v)=>`<div class="card"><h2>${l}</h2><div class="big num">${v}</div></div>`;
+function barChart(days){
+  if(!days.length)return'<p class="muted">Пока нет данных.</p>';
+  const W=520,H=150,B=20,L=34,g=(W-L)/Math.max(days.length,7),bw=Math.max(3,g-2),max=Math.max(...days.map(d=>d.n));
+  const Y=v=>(H-B)-v/max*(H-B-6);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Подключения по дням"><line x1="${L}" x2="${W}" y1="${Y(max)}" y2="${Y(max)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(max)+4}" text-anchor="end" font-size="11" fill="var(--t3)">${max}</text><line x1="${L}" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>${days.map((d,i)=>`<g data-tip="${d.day}: ${d.n}"><rect x="${L+i*g}" y="0" width="${g}" height="${H-B}" fill="transparent"/><rect x="${L+i*g}" y="${Y(d.n)}" width="${bw}" height="${Y(0)-Y(d.n)}" rx="2" fill="var(--s1)"/></g>`).join('')}<text x="${L}" y="${H-4}" font-size="11" fill="var(--t3)">${days[0].day.slice(5)}</text></svg>`;
+}
+function tchart(points,label){
+  if(!points.some(p=>p[1]))return'<p class="muted">Учёт трафика включился недавно, данные появятся при обмене.</p>';
+  const W=520,H=150,B=20,L=46,g=(W-L)/points.length,bw=Math.max(2,g-2),max=Math.max(...points.map(p=>p[1]))||1;
+  const Y=v=>(H-B)-v/max*(H-B-6);
+  const bars=points.map((p,i)=>`<g data-tip="${p[0]}: ${gb(p[1])}"><rect x="${L+i*g}" y="0" width="${g}" height="${H-B}" fill="transparent"/><rect x="${L+i*g}" y="${Y(p[1])}" width="${bw}" height="${Y(0)-Y(p[1])}" rx="2" fill="var(--s1)"/></g>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}"><line x1="${L}" x2="${W}" y1="${Y(max)}" y2="${Y(max)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(max)+4}" text-anchor="end" font-size="10" fill="var(--t3)">${gb(max)}</text><line x1="${L}" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>${bars}<text x="${L}" y="${H-4}" font-size="11" fill="var(--t3)">${points[0][0]}</text><text x="${W}" y="${H-4}" text-anchor="end" font-size="11" fill="var(--t3)">${points.at(-1)[0]}</text></svg>`;
+}
+const LIVE=`<div class="card" id="live"><div class="live-head"><h2><i class="pulse"></i>Сейчас открывает</h2><button class="btn" id="pause">Пауза</button></div><div class="scroll"><table><thead id="live-head"></thead><tbody id="live-rows"></tbody></table></div><p class="muted" style="margin:10px 0 0">${NOTE}</p></div>`;
+let liveState=null;
+function liveStart(filter,showClient){
+  liveState={filter,showClient,after:0,paused:false,id:Symbol()};
+  $('live-head').innerHTML=`<tr><th>Время</th>${showClient?'<th>Клиент</th>':''}<th>Сайт</th><th>VPN</th></tr>`;
+  $('pause').onclick=()=>{liveState.paused=!liveState.paused;$('pause').textContent=liveState.paused?'Продолжить':'Пауза';$('live').classList.toggle('paused',liveState.paused)};
+  livePoll();
+}
+async function livePoll(){
+  const st=liveState;
+  if(!st||st.paused||!$('live-rows'))return;
+  try{
+    const q=new URLSearchParams({after:st.after,...st.filter}),r=await fetch('api/live?'+q);
+    if(!r.ok)return;
+    const d=await r.json();
+    if(st!==liveState)return;
+    const fresh=st.after>0;
+    st.after=d.after;
+    if(d.rows.length){
+      $('live-rows').insertAdjacentHTML('afterbegin',d.rows.map(x=>`<tr class="${fresh?'new':''}"><td class="num">${new Date(x.ts*1000).toLocaleTimeString('ru')}</td>${st.showClient?`<td class="num"><a href="${clientUrl(x.ip)}">${esc(x.ip)}</a></td>`:''}<td>${esc(x.host)}</td><td class="muted"><a href="${vpnUrl(x.vpn)}">${esc(x.vpn_name)}</a></td></tr>`).join(''));
+      const t=$('live-rows');while(t.rows.length>200)t.deleteRow(-1);
+    }
+  }catch(e){}
+}
+const vpnNames={};
+function siteList(sites,now){
+  const max=sites[0]?.n||1;
+  return sites.map(t=>`<div class="hbar" data-tip="последний раз: ${ago(t.last,now)}"><div><i style="width:${t.n/max*100}%"></i><span>${esc(t.host)}</span></div><span class="r num">${t.n}</span></div>`).join('')||'<p class="muted">Сайтов пока нет.</p>';
+}
+function renderClient(c){
+  if(c.missing){$('d-info').innerHTML='<p class="muted">Этого клиента нет в статистике.</p>';return}
+  $('d-title').innerHTML=`<i class="dot ${c.online?'on':''}"></i>${esc(c.name||c.ip)}`;
+  $('d-sub').textContent=(c.online?'онлайн':'был '+ago(c.last,c.now))+(c.name?', '+c.ip:'');
+  const nameField=$('d-name');
+  const keep=nameField&&document.activeElement===nameField?nameField.value:null;
+  $('d-info').innerHTML=`<form class="card" id="namer"><h2><label for="d-name">Имя устройства</label></h2><div class="namer"><input id="d-name" maxlength="40" aria-label="Имя клиента" placeholder="Чьё это устройство, например Мой телефон" value="${esc(keep??c.name??'')}"><button class="btn">Сохранить</button></div></form><div class="stats">${tile('Подключений',c.n)}${tile('Разных сайтов',c.site_count)}${tile('Обрывов',c.reconnects)}${tile('Впервые',new Date(c.first*1000).toLocaleDateString('ru'))}${tile('Трафик за 30 дней',gb(c.traffic.total))}</div>
+  <div class="card"><h2>VPN клиента</h2><table><tr><th>VPN</th><th class="r">Подключений</th><th class="r">Обрывов</th><th class="r">Активность</th></tr>${c.vpns.map(v=>`<tr><td><a href="${vpnUrl(v.vpn)}">${esc(vpnNames[v.vpn]||v.vpn)}</a></td><td class="r num">${v.n}</td><td class="r num">${v.reconnects}</td><td class="r num">${ago(v.last,c.now)}</td></tr>`).join('')}</table></div>
+  <div class="card"><h2>Подключения по дням</h2>${barChart(c.days)}</div>
+  <div class="two"><div class="card"><h2>Трафик по часам за сутки</h2>${tchart(c.traffic.hours.map((b,i)=>[hhmm(c.now-(23-i)*3600),b]),'Трафик по часам')}</div><div class="card"><h2>Трафик по дням за 30 дней</h2>${tchart(c.traffic.days.map(d=>[d.d.slice(5),d.b]),'Трафик по дням')}</div></div>
+  <div class="card"><h2>Сайты, топ ${c.sites.length} из ${c.site_count}</h2><div class="scroll">${siteList(c.sites,c.now)}</div></div>`;
+  if(keep!==null)$('d-name').focus();
+  $('namer').onsubmit=async e=>{e.preventDefault();
+    const r=await fetch('api/name',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:c.ip,name:$('d-name').value})});
+    if(r.ok){$('d-name').blur();tick()}else $('d-sub').textContent='не сохранилось'};
+}
+function renderVpn(v){
+  if(v.missing){$('d-info').innerHTML='<p class="muted">Такого VPN нет.</p>';return}
+  const on=v.clients.filter(c=>c.online).length;
+  $('d-title').textContent=v.name;
+  $('d-sub').textContent=`${v.proto}, ${v.port}, ${v.active==='active'?'работает':v.active}`;
+  if(v.peers){
+    $('d-info').innerHTML=`<div class="card"><h2>Устройства</h2><table><tr><th>Адрес</th><th>Откуда</th><th>Рукопожатие</th><th class="r">Приём</th><th class="r">Отдача</th></tr>${v.peers.map(p=>`<tr><td class="num"><i class="dot ${p.handshake>v.now-180?'on':''}"></i>${esc(p.ip==='(none)'?p.key:p.ip)}</td><td class="num">${esc(p.endpoint==='(none)'?'':p.endpoint)}</td><td>${p.handshake?ago(p.handshake,v.now):'никогда'}</td><td class="r num">${gb(p.rx)}</td><td class="r num">${gb(p.tx)}</td></tr>`).join('')}</table><p class="muted" style="margin:10px 0 0">AmneziaWG не пишет сайты в журнал, видны только устройства и трафик.</p></div>`;
+    return;
+  }
+  if(!v.clients.length){$('d-info').innerHTML='<div class="card"><p class="muted" style="margin:0">Клиентов за 30 дней нет или этот сервис их не показывает.</p></div>';return}
+  $('d-info').innerHTML=`<div class="stats">${tile('Онлайн',on)}${tile('Клиентов',v.clients.length)}${tile('Подключений',v.clients.reduce((a,c)=>a+c.n,0))}${tile('Обрывов',v.clients.reduce((a,c)=>a+c.reconnects,0))}</div>
+  <div class="card"><h2>Клиенты</h2>${v.clients.map(c=>`<div class="rowwrap"><a class="row" href="${clientUrl(c.ip)}"><span><i class="dot ${c.online?'on':''}"></i>${hostOf(c)}</span><span class="hide muted num">${c.n} подключений</span><span class="muted num">${ago(c.last,v.now)}</span><span class="muted">›</span></a>${nameBtn(c)}</div>`).join('')}</div>
+  <div class="two"><div class="card"><h2>Подключения по дням</h2>${barChart(v.days)}</div><div class="card"><h2>Сайты, топ ${v.sites.length} из ${v.site_count}</h2><div class="scroll">${siteList(v.sites,v.now)}</div></div></div>`;
+}
+let view=null;
+function route(){
+  const [,k,v]=location.hash.split('/');
+  view=k&&v?{k,v:decodeURIComponent(v)}:null;
+  $('overview').style.display=view?'none':'grid';
+  $('detail').hidden=!view;
+  $('live-all').innerHTML=view?'':LIVE;
+  $('detail').innerHTML=view?`<div style="display:grid;gap:16px"><a class="back" href="#/">‹ Назад</a><div><h1 id="d-title" style="margin:0"></h1><div class="muted" id="d-sub"></div></div><div id="d-info" style="display:grid;gap:12px"></div><div id="d-live"></div></div>`:'';
+  if(view&&view.k==='client'){$('d-live').innerHTML=LIVE;liveStart({ip:view.v},false)}
+  else if(view&&view.k==='vpn'&&!view.v.startsWith('awg')&&view.v!=='telemt'){$('d-live').innerHTML=LIVE;liveStart({vpn:view.v},true)}
+  else if(!view)liveStart({},true);
+  else liveState=null;
+  scrollTo(0,0);
+  tick();
+}
+async function tick(){
+  try{
+    if(!view){const r=await fetch('api/state');if(!r.ok)throw r.status;window.last=await r.json();window.last.vpns.forEach(v=>vpnNames[v.id]=v.name);render(window.last)}
+    else{
+      const v=view,r=await fetch(v.k==='client'?'api/client?ip='+encodeURIComponent(v.v):'api/vpn?id='+encodeURIComponent(v.v));
+      if(!r.ok)throw r.status;
+      const d=await r.json();
+      if(v!==view)return;
+      if(!Object.keys(vpnNames).length){const st=await (await fetch('api/state')).json();st.vpns.forEach(x=>vpnNames[x.id]=x.name)}
+      (v.k==='client'?renderClient:renderVpn)(d);bindTip($('detail'));
+      $('updated').textContent='обновлено '+hhmm(d.now||Date.now()/1000);
+    }
+  }catch(e){$('updated').textContent='нет связи с сервером'}
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-ip]');
+  if(!b)return;
+  const name=prompt('Имя устройства '+b.dataset.ip+' (пусто = убрать подпись)',b.dataset.name);
+  if(name===null)return;
+  const r=await fetch('api/name',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:b.dataset.ip,name})});
+  r.ok?tick():alert('Не сохранилось');
+});
+addEventListener('hashchange',route);
+route();
+setInterval(tick,15000);setInterval(livePoll,2500);
+</script>
+</body>
+</html>

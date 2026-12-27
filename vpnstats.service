@@ -1,0 +1,20 @@
+[Unit]
+Description=Личная статистика сервера и VPN (127.0.0.1:8020)
+After=network-online.target
+
+[Service]
+Environment=VPNSTATS_PUBLIC_IP=203.0.113.10
+ExecStart=/usr/bin/python3 /opt/vpnstats/app.py
+Restart=on-failure
+MemoryMax=150M
+Nice=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/vpnstats
+StateDirectory=vpnstats
+StateDirectoryMode=0700
+
+[Install]
+WantedBy=multi-user.target
